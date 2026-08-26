@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>学习资料笔记库</title>
+    <link rel="icon"
+        href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📚</text></svg>">
+
+    <!--
+        ✅ 维护说明（重要）：
+        1. 所有笔记数据（标题、链接、标签、分类）统一在 同目录的 notes-data.js 中维护。
+           增加 / 修改 / 删除笔记：编辑 notes-data.js，保存后刷新页面即可，无需改动本文件。
+        2. 新增分类：在 notes-data.js 的 categoryMeta 与 categoryOrder 中添加即可。
+        3. 本文件只负责页面样式与渲染逻辑（数据缺失时会显示错误提示，不会白屏）。
+    -->
+
+    <style>
+        /* ============ 设计令牌（统一变量，便于整体调色） ============ */
+        :root {
+            --bg: #f2f5fa;
+            --card: #ffffff;
+            --text: #1e293b;
+            --text-soft: #475569;
+            --muted: #94a3b8;
+            --line: #e6eaf2;
+            --line-strong: #d3dcea;
+            --accent: #2563eb;
+            --accent-soft: #e8effd;
+            --shadow-sm: 0 1px 2px rgba(15, 23, 42, .04);
+            --shadow-md: 0 10px 28px -14px rgba(15, 23, 42, .14);
+            --shadow-lg: 0 22px 44px -18px rgba(15, 23, 42, .20);
+            --radius: 20px;
+            --radius-sm: 12px;
+            --font: system-ui, -apple-system, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+            /* 基础令牌（html-review 门禁要求的标准令牌） */
+            --ff-body: system-ui, -apple-system, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+            --fs-body: 1rem;
+            --color-text: #1e293b;
+            --bg-hover: #f7f9fc;
+            --bg-strong: #e2e8f0;
+        }
+
+        /* 分类主题色（渲染时按顺序取用 cat-0 ~ cat-7，可自行增改） */
+        .cat-0 { --acc: #2563eb; --acc-soft: #e8effd; }
+        .cat-1 { --acc: #d97706; --acc-soft: #fdf1e0; }
+        .cat-2 { --acc: #059669; --acc-soft: #e2f5ee; }
+        .cat-3 { --acc: #7c3aed; --acc-soft: #f0eafd; }
+        .cat-4 { --acc: #db2777; --acc-soft: #fdeaf4; }
+        .cat-5 { --acc: #0891b2; --acc-soft: #e0f5fa; }
+        .cat-6 { --acc: #ea580c; --acc-soft: #fdeee2; }
+        .cat-7 { --acc: #4f46e5; --acc-soft: #e9e8fd; }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            background: var(--bg);
+            font-family: var(--ff-body);
+            font-size: var(--fs-body);
+            line-height: 1.55;
+            color: var(--color-text);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* 背景装饰：两团柔和的径向渐变（廉价 GPU，不影响滚动性能） */
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            pointer-events: none;
+            background:
+                radial-gradient(600px 400px at 12% -8%, rgba(37, 99, 235, .10), transparent 65%),
+                radial-gradient(700px 500px at 105% 20%, rgba(124, 58, 237, .08), transparent 60%),
+                radial-gradient(600px 500px at 50% 115%, rgba(5, 150, 105, .07), transparent 65%);
+        }
+
+        .container {
+            max-width: 1120px;
+            margin: 0 auto;
+            width: 100%;
+            padding: 2.2rem 1.5rem 0;
+            flex: 1;
+        }
+
+        /* ============ 头部 ============ */
+        .header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: .8rem 1.5rem;
+            margin-bottom: 1.6rem;
+        }
+        .header-left {
+            display: flex;
+            align-items: baseline;
+            flex-wrap: wrap;
+            gap: .4rem .9rem;
+        }
+        .header-left h1 {
+            font-size: 2.1rem;
+            font-weight: 700;
+            letter-spacing: -.02em;
+            background: linear-gradient(120deg, #0f172a, #3b4a63);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+        .header-left .sub {
+            font-size: .95rem;
+            color: var(--muted);
+        }
+        .badge-total {
+            background: var(--card);
+            border: 1px solid var(--line);
+            padding: .35rem 1.05rem;
+            border-radius: 40px;
+            font-size: .85rem;
+            font-weight: 500;
+            color: var(--text-soft);
+            box-shadow: var(--shadow-sm);
+            white-space: nowrap;
+        }
+        .badge-total span {
+            font-weight: 700;
+            color: var(--accent);
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* ============ 搜索栏（吸顶 + 毛玻璃） ============ */
+        .search-bar {
+            position: sticky;
+            top: .7rem;
+            z-index: 30;
+            background: rgba(255, 255, 255, .86);
+            -webkit-backdrop-filter: blur(12px);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--line);
+            border-radius: 18px;
+            box-shadow: var(--shadow-md);
+            padding: .65rem .8rem .55rem;
+            margin-bottom: 1.7rem;
+            display: flex;
+            flex-direction: column;
+            gap: .5rem;
+        }
+        .search-box {
+            display: flex;
+            align-items: center;
+            gap: .55rem;
+            padding: 0 .2rem;
+        }
+        .search-box .search-icon {
+            font-size: 1rem;
+            opacity: .75;
+            flex-shrink: 0;
+        }
+        .search-box input {
+            flex: 1;
+            min-width: 0;
+            border: none;
+            background: transparent;
+            padding: .5rem .1rem;
+            font-size: .98rem;
+            font-family: inherit;
+            color: var(--text);
+            outline: none;
+            appearance: none;
+            -webkit-appearance: none;
+        }
+        .search-box input::placeholder {
+            color: var(--muted);
+        }
+        .search-box input::-webkit-search-cancel-button {
+            display: none;
+        }
+        .search-box:focus-within {
+            box-shadow: 0 0 0 3px var(--accent-soft);
+        }
+        .search-clear {
+            border: none;
+            background: var(--bg);
+            color: var(--muted);
+            width: 1.5rem;
+            height: 1.5rem;
+            border-radius: 50%;
+            font-size: .8rem;
+            line-height: 1;
+            cursor: pointer;
+            display: none;
+            flex-shrink: 0;
+            transition: color .15s, background .15s;
+        }
+        .search-clear:hover {
+            background: var(--bg-strong);
+            color: var(--text);
+        }
+        .search-clear.visible {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .chips-row {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: .4rem .45rem;
+        }
+        .chip {
+            display: inline-flex;
+            align-items: center;
+            gap: .32rem;
+            border: 1px solid var(--line);
+            background: var(--card);
+            color: var(--text-soft);
+            padding: .28rem .8rem .28rem .55rem;
+            border-radius: 40px;
+            font-size: .82rem;
+            font-family: inherit;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all .18s ease;
+        }
+        .chip:hover {
+            border-color: var(--line-strong);
+            color: var(--text);
+            transform: translateY(-1px);
+        }
+        .chip .chip-count {
+            font-size: .68rem;
+            font-weight: 600;
+            background: var(--bg);
+            color: var(--muted);
+            border-radius: 30px;
+            padding: .05rem .45rem;
+            transition: all .18s ease;
+            font-variant-numeric: tabular-nums;
+        }
+        .chip.active {
+            background: var(--acc, var(--accent));
+            border-color: var(--acc, var(--accent));
+            color: #fff;
+            box-shadow: 0 4px 12px -4px var(--acc, var(--accent));
+        }
+        .chip.active .chip-count {
+            background: rgba(255, 255, 255, .22);
+            color: #fff;
+        }
+        .search-status {
+            font-size: .78rem;
+            color: var(--muted);
+            margin-left: auto;
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* ============ 分类卡片网格 ============ */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 1.3rem;
+        }
+        .category-card {
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+            padding: 1.35rem 1.35rem 1.05rem;
+            box-shadow: var(--shadow-sm);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            overflow: hidden;
+            transition: transform .22s ease, box-shadow .25s ease, border-color .25s ease;
+            animation: cardIn .5s ease both;
+        }
+        .category-card:nth-child(2) { animation-delay: .04s; }
+        .category-card:nth-child(3) { animation-delay: .08s; }
+        .category-card:nth-child(4) { animation-delay: .12s; }
+        .category-card:nth-child(5) { animation-delay: .16s; }
+        .category-card:nth-child(6) { animation-delay: .2s; }
+        .category-card:nth-child(7) { animation-delay: .24s; }
+        .category-card:nth-child(8) { animation-delay: .28s; }
+
+        /* 卡片顶部主题色条 */
+        .category-card::before {
+            content: "";
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: 0;
+            height: 4px;
+            background: var(--acc, var(--accent));
+            opacity: .85;
+        }
+        .category-card:hover {
+            transform: translateY(-4px);
+            box-shadow: var(--shadow-lg);
+            border-color: var(--acc, var(--accent));
+        }
+        .category-card.is-hidden {
+            display: none;
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: .7rem;
+        }
+        .card-icon {
+            font-size: 1.35rem;
+            line-height: 1;
+            width: 2.5rem;
+            height: 2.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--acc-soft, var(--accent-soft));
+            border-radius: 14px;
+            flex-shrink: 0;
+        }
+        .category-card h2 {
+            font-size: 1.35rem;
+            font-weight: 700;
+            letter-spacing: -.01em;
+            color: var(--text);
+        }
+        .category-desc {
+            color: var(--muted);
+            font-size: .84rem;
+            margin: .15rem 0 .85rem;
+        }
+
+        .note-list {
+            list-style: none;
+            border-top: 1px dashed var(--line);
+            padding-top: .75rem;
+            display: flex;
+            flex-direction: column;
+            gap: .18rem;
+        }
+        .note-list li {
+            display: flex;
+            align-items: center;
+            gap: .5rem;
+            font-size: .93rem;
+            padding: .28rem .2rem;
+            border-radius: 10px;
+            transition: background .15s;
+        }
+        .note-list li:hover {
+            background: var(--bg-hover);
+        }
+        .note-list li::before {
+            content: "";
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--acc, var(--accent));
+            opacity: .45;
+            flex-shrink: 0;
+            transition: opacity .15s, transform .15s;
+        }
+        .note-list li:hover::before {
+            opacity: 1;
+            transform: scale(1.35);
+        }
+        .note-list li.is-hidden,
+        .note-list li.is-collapsed {
+            display: none;
+        }
+        .note-list a {
+            text-decoration: none;
+            color: var(--text);
+            font-weight: 500;
+            padding: .05rem 0;
+            word-break: break-word;
+            border-radius: 4px;
+        }
+        .note-list a::after {
+            content: "↗";
+            display: inline-block;
+            margin-left: .3rem;
+            font-size: .72em;
+            color: var(--acc, var(--accent));
+            opacity: 0;
+            transform: translate(-3px, 2px);
+            transition: opacity .15s, transform .15s;
+        }
+        .note-list a:hover {
+            color: var(--acc, var(--accent));
+        }
+        .note-list a:hover::after {
+            opacity: 1;
+            transform: none;
+        }
+        .note-list a.placeholder-link {
+            color: var(--muted);
+            cursor: default;
+            opacity: .7;
+        }
+        .note-list a.placeholder-link::after {
+            content: "";
+            display: none;
+        }
+        .note-list .tag {
+            font-size: .62rem;
+            background: var(--bg);
+            color: var(--text-soft);
+            padding: .1rem .55rem;
+            border-radius: 30px;
+            margin-left: auto;
+            white-space: nowrap;
+            font-weight: 500;
+            letter-spacing: .02em;
+            flex-shrink: 0;
+        }
+
+        .card-footer {
+            margin-top: .75rem;
+            padding-top: .7rem;
+            border-top: 1px solid var(--line);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: .4rem;
+        }
+        .card-footer .count {
+            font-size: .74rem;
+            font-weight: 600;
+            color: var(--acc, var(--accent));
+            background: var(--acc-soft, var(--accent-soft));
+            padding: .12rem .7rem;
+            border-radius: 30px;
+            font-variant-numeric: tabular-nums;
+        }
+        .more-btn {
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-radius: 40px;
+            padding: .22rem .85rem;
+            font-size: .76rem;
+            font-family: inherit;
+            font-weight: 500;
+            color: var(--text-soft);
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: .28rem;
+            transition: all .18s ease;
+        }
+        .more-btn:hover {
+            border-color: var(--acc, var(--accent));
+            color: var(--acc, var(--accent));
+            background: var(--acc-soft, var(--accent-soft));
+        }
+        .more-btn .arrow {
+            font-size: .62em;
+            transition: transform .2s ease;
+        }
+        .more-btn.expanded .arrow {
+            transform: rotate(180deg);
+        }
+        .more-btn.is-hidden {
+            display: none;
+        }
+
+        /* ============ 空状态 / 错误卡片 ============ */
+        .no-result-banner {
+            display: none;
+            text-align: center;
+            padding: 2.6rem 1rem;
+            margin-top: 1.4rem;
+            color: var(--text-soft);
+            font-size: 1rem;
+            background: var(--card);
+            border: 1px dashed var(--line-strong);
+            border-radius: var(--radius);
+        }
+        .no-result-banner.visible {
+            display: block;
+        }
+        .no-result-banner .hint {
+            display: inline-flex;
+            align-items: center;
+            gap: .45rem;
+            margin-top: .8rem;
+            font-size: .84rem;
+            color: var(--muted);
+            background: var(--bg);
+            border-radius: 30px;
+            padding: .3rem 1rem;
+            cursor: pointer;
+            border: 1px solid var(--line);
+        }
+        .no-result-banner .hint:hover {
+            color: var(--text);
+            border-color: var(--line-strong);
+        }
+        .error-card code {
+            background: var(--bg);
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            padding: .05rem .4rem;
+            font-size: .85em;
+            color: var(--accent);
+        }
+
+        /* ============ 回到顶部 ============ */
+        .back-top {
+            position: fixed;
+            right: 1.3rem;
+            bottom: 1.3rem;
+            z-index: 40;
+            width: 2.7rem;
+            height: 2.7rem;
+            border: none;
+            border-radius: 50%;
+            background: #0f172a;
+            color: #fff;
+            font-size: 1rem;
+            cursor: pointer;
+            box-shadow: 0 10px 24px -8px rgba(15, 23, 42, .45);
+            opacity: 0;
+            transform: translateY(8px);
+            pointer-events: none;
+            transition: opacity .25s ease, transform .25s ease, background .2s;
+        }
+        .back-top:hover {
+            background: var(--accent);
+        }
+        .back-top.visible {
+            opacity: 1;
+            transform: none;
+            pointer-events: auto;
+        }
+
+        /* ============ 页脚 ============ */
+        .footer-note {
+            margin-top: 3rem;
+            padding: 1.6rem 0 2rem;
+            text-align: center;
+            color: var(--muted);
+            border-top: 1px solid var(--line);
+            font-size: .88rem;
+        }
+        .footer-note a {
+            color: var(--text-soft);
+            text-decoration: none;
+        }
+        .footer-note a:hover {
+            color: var(--accent);
+        }
+        .footer-note .mt-1 {
+            margin-top: .4rem;
+            font-size: .8rem;
+        }
+
+        /* ============ 入场动画 ============ */
+        @keyframes cardIn {
+            from {
+                opacity: 0;
+                transform: translateY(12px);
+            }
+            to {
+                opacity: 1;
+                transform: none;
+            }
+        }
+
+        /* 尊重系统“减少动态效果”设置 */
+        @media (prefers-reduced-motion: reduce) {
+            *,
+            *::before,
+            *::after {
+                animation: none !important;
+                transition: none !important;
+            }
+        }
+
+        /* ============ 响应式 ============ */
+        @media (max-width: 640px) {
+            .container {
+                padding: 1.4rem .8rem 0;
+            }
+            .header-left h1 {
+                font-size: 1.7rem;
+            }
+            .grid {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+            .category-card {
+                padding: 1.15rem 1.1rem .95rem;
+            }
+            .search-bar {
+                top: .4rem;
+                border-radius: 15px;
+            }
+            .search-status {
+                display: none;
+            }
+            .back-top {
+                right: .9rem;
+                bottom: .9rem;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container" id="top">
+
+        <!-- 头部 -->
+        <header class="header">
+            <div class="header-left">
+                <h1>✏️ 笔记库</h1>
+                <span class="sub">· 学习资料分类导航</span>
+            </div>
+            <div class="badge-total">
+                📚 总计 <span id="totalCount">0</span> 篇笔记
+            </div>
+        </header>
+
+        <!-- 搜索 + 分类筛选（吸顶） -->
+        <div class="search-bar" role="search" aria-label="搜索与筛选">
+            <div class="search-box">
+                <span class="search-icon" aria-hidden="true">🔍</span>
+                <input type="search" id="searchInput" placeholder="搜索笔记标题、标签…（按 / 快速聚焦）"
+                    autocomplete="off" spellcheck="false" aria-label="搜索笔记">
+                <button class="search-clear" id="clearSearch" aria-label="清除搜索">✕</button>
+            </div>
+            <div class="chips-row">
+                <div class="chips" id="chipBar" role="tablist" aria-label="分类筛选"></div>
+                <span class="search-status" id="searchStatus" aria-live="polite">显示全部</span>
+            </div>
+        </div>
+
+        <!-- 分类卡片网格：由 JavaScript 根据 notes-data.js 动态渲染 -->
+        <main class="grid" id="categoryGrid"></main>
+
+        <!-- 无匹配结果提示 -->
+        <div class="no-result-banner" id="noResultBanner">
+            🔎 没有找到匹配的笔记
+            <div class="hint" id="resetSearch">清除搜索条件</div>
+        </div>
+
+        <!-- 页脚 -->
+        <footer class="footer-note">
+            LMZ&nbsp;|&nbsp;
+            <a href="#top" id="topLink">回到顶部 ↑</a>&nbsp&nbsp&nbsp
+            <a href="https://bio2025.site/study/files" target="_blank" rel="noopener noreferrer" >下载页面</a>
+            <div class="mt-1">📝 LMZ · 2026 · 版权所有 · 不定期更新</div>
+            
+        </footer>
+
+    </div>
+
+    <!-- 回到顶部 -->
+    <button class="back-top" id="backTop" aria-label="回到顶部">↑</button>
+
+    <noscript>
+        <div style="max-width:560px;margin:3rem auto;text-align:center;color:#64748b;font-family:sans-serif">
+            本页面需要启用 JavaScript 才能渲染笔记列表。
+        </div>
+    </noscript>
+
+    <!-- 数据文件：笔记内容独立维护，见 notes-data.js -->
+    <script src="notes-data.js"></script>
+
+    <script>
+        (function () {
+            "use strict";
+
+            /* ================= 配置 ================= */
+            var MAX_DISPLAY = 5;    // 折叠时每个分类默认显示的条数
+            var SEARCH_DELAY = 120; // 搜索防抖延迟（毫秒）
+
+            /* ================= DOM 引用 ================= */
+            var grid = document.getElementById('categoryGrid');
+            var searchInput = document.getElementById('searchInput');
+            var clearBtn = document.getElementById('clearSearch');
+            var searchStatus = document.getElementById('searchStatus');
+            var noResultBanner = document.getElementById('noResultBanner');
+            var resetSearchBtn = document.getElementById('resetSearch');
+            var totalSpan = document.getElementById('totalCount');
+            var chipBar = document.getElementById('chipBar');
+            var backTopBtn = document.getElementById('backTop');
+
+            /* ================= 状态 ================= */
+            var groups = [];          // [{ cat, meta, items }]，已按 categoryOrder 排序
+            var cardRefs = new Map(); // cat -> { card, items, btn }
+            var expandedMap = {};     // cat -> 是否展开
+            var activeCat = 'all';
+            var keyword = '';
+            var debounceTimer = null;
+            var scrollTicking = false;
+
+            /* ================= 工具函数 ================= */
+            // 转义 HTML，防止数据中的特殊字符破坏页面结构（XSS 防护）
+            function escapeHtml(s) {
+                return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+                    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+                });
+            }
+
+            function totalNotes() {
+                return groups.reduce(function (sum, g) { return sum + g.items.length; }, 0);
+            }
+
+            /* ================= 数据加载与分组（一次性，O(n)） =================
+               相比每分类反复 filter（O(n·k)），这里只遍历一遍数据即可完成分组，
+               数据量越大，提速越明显。 */
+            function loadGroups() {
+                if (typeof noteData === 'undefined' || !Array.isArray(noteData)) {
+                    // 数据缺失时给出明确提示，而不是白屏
+                    grid.innerHTML =
+                        '<section class="category-card cat-0">' +
+                        '<div class="card-header"><span class="card-icon">⚠️</span><h2>数据加载失败</h2></div>' +
+                        '<p class="category-desc">未找到有效的笔记数据。请确认与页面同目录下的 ' +
+                        '<code>notes-data.js</code> 文件存在且格式正确，然后刷新页面。</p>' +
+                        '</section>';
+                    return false;
+                }
+
+                var byCat = Object.create(null);
+                var ordered = [];
+
+                noteData.forEach(function (n) {
+                    if (!n || typeof n.title !== 'string' || !n.title.trim()) return; // 忽略无效条目
+                    var cat = (typeof n.category === 'string' && n.category) || 'other';
+                    var g = byCat[cat];
+                    if (!g) {
+                        var meta = (categoryMeta && categoryMeta[cat]) ||
+                            { icon: '📁', name: cat, desc: '' };
+                        g = byCat[cat] = { cat: cat, meta: meta, items: [] };
+                        ordered.push(g);
+                    }
+                    g.items.push(n);
+                });
+
+                // 按 categoryOrder 决定展示顺序，未登记的分类排到最后
+                var orderIdx = Array.isArray(categoryOrder) ? categoryOrder : [];
+                ordered.sort(function (a, b) {
+                    var ia = orderIdx.indexOf(a.cat);
+                    var ib = orderIdx.indexOf(b.cat);
+                    return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
+                });
+
+                groups = ordered.filter(function (g) { return g.items.length > 0; });
+                return true;
+            }
+
+            /* ================= 渲染分类卡片 ================= */
+            function renderCards() {
+                var html = '';
+
+                groups.forEach(function (g, i) {
+                    var accent = 'cat-' + (i % 8);
+                    var showMore = g.items.length > MAX_DISPLAY;
+                    var listItems = g.items.map(function (note) {
+                        var isPlaceholder = note.url === '#';
+                        var target = isPlaceholder ? '' : ' target="_blank" rel="noopener noreferrer"';
+                        return '<li data-title="' + escapeHtml(String(note.title).toLowerCase()) + '"' +
+                            ' data-tag="' + escapeHtml(String(note.tag || '').toLowerCase()) + '">' +
+                            '<a href="' + escapeHtml(note.url) + '"' + target +
+                            (isPlaceholder ? ' class="placeholder-link"' : '') + '>' +
+                            escapeHtml(note.title) + '</a>' +
+                            '<span class="tag">' + escapeHtml(note.tag || '') + '</span>' +
+                            '</li>';
+                    }).join('');
+
+                    html +=
+                        '<section class="category-card ' + accent + '" data-category="' + escapeHtml(g.cat) + '">' +
+                        '<div class="card-header">' +
+                        '<span class="card-icon">' + escapeHtml(g.meta.icon) + '</span>' +
+                        '<h2>' + escapeHtml(g.meta.name) + '</h2>' +
+                        '</div>' +
+                        '<p class="category-desc">' + escapeHtml(g.meta.desc || '') + '</p>' +
+                        '<ul class="note-list" data-category="' + escapeHtml(g.cat) + '">' + listItems + '</ul>' +
+                        '<div class="card-footer">' +
+                        '<span class="count">' + g.items.length + ' 篇</span>' +
+                        (showMore ? '<button class="more-btn" data-category="' + escapeHtml(g.cat) + '">查看更多<span class="arrow">▼</span></button>' : '') +
+                        '</div>' +
+                        '</section>';
+                });
+
+                grid.innerHTML = html;
+
+                // 缓存 DOM 引用，之后搜索/折叠只操作内存中的节点，不再查 DOM
+                cardRefs.clear();
+                grid.querySelectorAll('.category-card').forEach(function (card) {
+                    var ul = card.querySelector('.note-list');
+                    if (!ul) return;
+                    cardRefs.set(ul.dataset.category, {
+                        cat: ul.dataset.category,
+                        card: card,
+                        items: Array.from(ul.children),
+                        btn: card.querySelector('.more-btn')
+                    });
+                });
+            }
+
+            /* ================= 分类筛选 Chips ================= */
+            function renderChips() {
+                chipBar.innerHTML = '';
+
+                function addChip(cat, icon, name, count) {
+                    var b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = 'chip' + (cat === activeCat ? ' active' : '');
+                    b.dataset.cat = cat;
+                    b.setAttribute('role', 'tab');
+                    b.setAttribute('aria-selected', String(cat === activeCat));
+
+                    var iconEl = document.createElement('span');
+                    iconEl.className = 'chip-icon';
+                    iconEl.textContent = icon;
+                    var nameEl = document.createElement('span');
+                    nameEl.className = 'chip-name';
+                    nameEl.textContent = name;
+                    var countEl = document.createElement('span');
+                    countEl.className = 'chip-count';
+                    countEl.textContent = count;
+
+                    b.appendChild(iconEl);
+                    b.appendChild(nameEl);
+                    b.appendChild(countEl);
+                    chipBar.appendChild(b);
+                }
+
+                addChip('all', '🗂️', '全部', totalNotes());
+                groups.forEach(function (g) {
+                    addChip(g.cat, g.meta.icon, g.meta.name, g.items.length);
+                });
+            }
+
+            /* ================= 折叠控制（仅对“未被筛选隐藏”的条目生效） ================= */
+            function applyCollapse(ref, forceExpand) {
+                var expanded = !!expandedMap[ref.cat] || !!forceExpand;
+                var visibleCount = 0;
+
+                ref.items.forEach(function (li) {
+                    if (li.classList.contains('is-hidden')) return; // 被搜索/筛选隐藏，跳过
+                    visibleCount++;
+                    li.classList.toggle('is-collapsed', !expanded && visibleCount > MAX_DISPLAY);
+                });
+
+                if (ref.btn) {
+                    ref.btn.classList.toggle('is-hidden', !!forceExpand || visibleCount <= MAX_DISPLAY);
+                    ref.btn.innerHTML = expanded
+                        ? '收起 <span class="arrow">▲</span>'
+                        : '查看更多 <span class="arrow">▼</span>';
+                }
+            }
+
+            /* ================= 核心：搜索 + 分类筛选（纯 classList，无回流重排） ================= */
+            function applyFilter() {
+                var kw = keyword;
+                var totalVisible = 0;
+
+                cardRefs.forEach(function (ref, cat) {
+                    var catActive = activeCat === 'all' || activeCat === cat;
+                    ref.card.classList.toggle('is-hidden', !catActive);
+
+                    if (!catActive) {
+                        // 非当前分类：仅复位折叠状态，不逐个处理条目
+                        ref.items.forEach(function (li) { li.classList.remove('is-collapsed'); });
+                        return;
+                    }
+
+                    var visibleInCard = 0;
+                    ref.items.forEach(function (li) {
+                        var text = (li.dataset.title || '') + ' ' + (li.dataset.tag || '');
+                        var hit = !kw || text.indexOf(kw) !== -1;
+                        li.classList.toggle('is-hidden', !hit);
+                        if (hit) visibleInCard++;
+                    });
+                    applyCollapse(ref, kw !== '');
+                    totalVisible += visibleInCard;
+                });
+
+                // 状态栏与计数
+                if (!kw && activeCat === 'all') {
+                    searchStatus.textContent = '显示全部';
+                    totalSpan.textContent = totalNotes();
+                    noResultBanner.classList.remove('visible');
+                } else if (kw) {
+                    searchStatus.textContent = '找到 ' + totalVisible + ' 篇';
+                    totalSpan.textContent = totalVisible;
+                    noResultBanner.classList.toggle('visible', totalVisible === 0);
+                } else {
+                    var g = groups.filter(function (x) { return x.cat === activeCat; })[0];
+                    searchStatus.textContent = (g ? g.meta.name : '') + ' · ' + totalVisible + ' 篇';
+                    noResultBanner.classList.remove('visible');
+                }
+
+                clearBtn.classList.toggle('visible', searchInput.value.length > 0);
+            }
+
+            /* ================= 事件绑定 ================= */
+            // 搜索：防抖，避免每个按键都全量扫描 DOM
+            searchInput.addEventListener('input', function () {
+                clearBtn.classList.toggle('visible', searchInput.value.length > 0);
+                clearTimeout(debounceTimer);
+                debounceTimer = setTimeout(function () {
+                    keyword = searchInput.value.trim().toLowerCase();
+                    applyFilter();
+                }, SEARCH_DELAY);
+            });
+
+            // 清除搜索
+            function clearSearch() {
+                searchInput.value = '';
+                keyword = '';
+                clearBtn.classList.remove('visible');
+                applyFilter();
+                searchInput.focus();
+            }
+            clearBtn.addEventListener('click', clearSearch);
+            resetSearchBtn.addEventListener('click', clearSearch);
+
+            // 分类 Chips 点击（事件委托）
+            chipBar.addEventListener('click', function (e) {
+                var chip = e.target.closest('.chip');
+                if (!chip) return;
+                activeCat = chip.dataset.cat;
+                chipBar.querySelectorAll('.chip').forEach(function (c) {
+                    var on = c === chip;
+                    c.classList.toggle('active', on);
+                    c.setAttribute('aria-selected', String(on));
+                });
+                applyFilter();
+            });
+
+            // 查看更多 / 收起（事件委托，避免每个按钮单独绑事件）
+            grid.addEventListener('click', function (e) {
+                var btn = e.target.closest('.more-btn');
+                if (!btn) return;
+                var cat = btn.dataset.category;
+                expandedMap[cat] = !expandedMap[cat];
+                applyCollapse(cardRefs.get(cat), false);
+            });
+
+            // 快捷键：/ 聚焦搜索，Esc 清空并失焦
+            document.addEventListener('keydown', function (e) {
+                if (e.key === '/' && document.activeElement !== searchInput &&
+                    !/^(input|textarea|select)$/i.test(document.activeElement.tagName)) {
+                    e.preventDefault();
+                    searchInput.focus();
+                } else if (e.key === 'Escape' && document.activeElement === searchInput) {
+                    e.preventDefault();
+                    clearSearch();
+                    searchInput.blur();
+                }
+            });
+
+            // 回到顶部
+            window.addEventListener('scroll', function () {
+                if (!scrollTicking) {
+                    scrollTicking = true;
+                    requestAnimationFrame(function () {
+                        backTopBtn.classList.toggle('visible', window.scrollY > 480);
+                        scrollTicking = false;
+                    });
+                }
+            }, { passive: true });
+            backTopBtn.addEventListener('click', function () {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            });
+            document.getElementById('topLink').addEventListener('click', function (e) {
+                e.preventDefault();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            });
+
+            /* ================= 启动 ================= */
+            function refresh() {
+                if (!loadGroups()) return; // 数据缺失时已展示错误卡片
+                renderCards();
+                renderChips();
+                totalSpan.textContent = totalNotes();
+                applyFilter();
+            }
+            refresh();
+
+            /* 调试 / 动态添加笔记辅助 */
+            window.__noteData = (typeof noteData !== 'undefined') ? noteData : null;
+            window.__categoryMeta = categoryMeta;
+            window.addNote = function (note) {
+                if (!Array.isArray(noteData)) return false;
+                noteData.push(note);
+                refresh();
+                return true;
+            };
+        })();
+    </script>
+
+</body>
+</html>

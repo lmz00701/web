@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>在线PDF生成器 · 智能填写</title>
+    <!-- html2pdf 核心库 (轻量) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" integrity="sha512-GsLlZN/3F2ErC5ifS5QtgpiJtWd43JWSuIgh7mbzZ8zBps+dvLusV+eNQATqgA/HdeKFVgA5v3S/cIrLF7QnIg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
+        }
+        body {
+            background: linear-gradient(145deg, #f6f9fc 0%, #e9f0f5 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 30px 20px;
+        }
+        .card {
+            max-width: 860px;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(4px);
+            border-radius: 40px;
+            padding: 35px 40px 45px;
+            box-shadow: 0 20px 40px -12px rgba(0, 20, 30, 0.3), 0 8px 24px -6px rgba(0, 0, 0, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            transition: 0.25s;
+        }
+        h1 {
+            font-size: 2.1rem;
+            font-weight: 600;
+            color: #0b2b3b;
+            letter-spacing: -0.02em;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 8px;
+        }
+        .subhead {
+            color: #3a5b6b;
+            font-size: 0.95rem;
+            margin-bottom: 28px;
+            border-left: 4px solid #2b7a8a;
+            padding-left: 18px;
+            background: rgba(43, 122, 138, 0.04);
+            border-radius: 0 12px 12px 0;
+            line-height: 1.5;
+        }
+        .pdf-preview-area {
+            background: white;
+            border-radius: 28px;
+            padding: 24px 28px;
+            box-shadow: inset 0 2px 8px rgba(0,0,0,0.02), 0 8px 18px rgba(0, 20, 30, 0.06);
+            margin-bottom: 30px;
+            border: 1px solid rgba(0,0,0,0.03);
+        }
+        /* ----- 表单样式 (同时也是PDF内容) ----- */
+        #pdfContent {
+            background: transparent;
+            transition: 0.2s;
+        }
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 18px 24px;
+        }
+        .field-group {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .field-group.full-width {
+            grid-column: 1 / -1;
+        }
+        .field-group label {
+            font-size: 0.78rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: #2b5f70;
+            margin-left: 4px;
+        }
+        .field-group input, 
+        .field-group textarea,
+        .field-group select {
+            background: white;
+            border: 1px solid #d7e2e9;
+            border-radius: 20px;
+            padding: 12px 18px;
+            font-size: 0.95rem;
+            transition: 0.2s;
+            outline: none;
+            color: #0a1e26;
+            font-weight: 450;
+            width: 100%;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+        }
+        .field-group input:focus,
+        .field-group textarea:focus,
+        .field-group select:focus {
+            border-color: #2b7a8a;
+            box-shadow: 0 0 0 4px rgba(43, 122, 138, 0.15);
+        }
+        .field-group textarea {
+            min-height: 80px;
+            resize: vertical;
+        }
+        .field-group input[type="date"] {
+            color-scheme: light;
+        }
+        .inline-hint {
+            font-size: 0.7rem;
+            color: #4a6e7e;
+            margin-left: 6px;
+            opacity: 0.75;
+        }
+        /* PDF 内部样式 (与表单一致，但会作为导出内容) */
+        .pdf-inner {
+            background: white;
+            border-radius: 24px;
+            padding: 8px 2px 2px 2px;
+        }
+        .pdf-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            border-bottom: 2px dashed #b7d3df;
+            padding-bottom: 14px;
+            margin-bottom: 22px;
+            flex-wrap: wrap;
+        }
+        .pdf-header h2 {
+            font-weight: 600;
+            color: #0b2b3b;
+            font-size: 1.7rem;
+            letter-spacing: -0.3px;
+        }
+        .pdf-header .pdf-date {
+            color: #2f5f70;
+            background: #e4eef3;
+            padding: 4px 16px;
+            border-radius: 40px;
+            font-size: 0.8rem;
+            font-weight: 500;
+        }
+        .pdf-row {
+            display: flex;
+            padding: 8px 0;
+            border-bottom: 1px solid #ecf3f7;
+        }
+        .pdf-row .label {
+            width: 110px;
+            font-weight: 600;
+            color: #1f4959;
+            flex-shrink: 0;
+        }
+        .pdf-row .value {
+            color: #0a1e26;
+            word-break: break-word;
+        }
+        .pdf-row .value.empty-value {
+            color: #b0c8d4;
+            font-style: italic;
+        }
+        .pdf-remarks {
+            margin-top: 18px;
+            background: #f6fafd;
+            padding: 14px 18px;
+            border-radius: 20px;
+            border-left: 4px solid #2b7a8a;
+            font-size: 0.95rem;
+        }
+        .pdf-footer {
+            margin-top: 24px;
+            font-size: 0.7rem;
+            color: #6b8d9b;
+            text-align: right;
+            border-top: 1px solid #dce8ef;
+            padding-top: 16px;
+        }
+        /* 按钮区 */
+        .action-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            margin-top: 10px;
+        }
+        .btn-group {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .btn {
+            border: none;
+            background: white;
+            padding: 12px 28px;
+            border-radius: 60px;
+            font-weight: 550;
+            font-size: 0.95rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            cursor: pointer;
+            transition: 0.2s;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+            border: 1px solid transparent;
+        }
+        .btn-primary {
+            background: #1b4d5e;
+            color: white;
+            box-shadow: 0 6px 14px rgba(27, 77, 94, 0.25);
+        }
+        .btn-primary:hover {
+            background: #0f3a48;
+            transform: scale(1.01);
+            box-shadow: 0 10px 20px rgba(27, 77, 94, 0.3);
+        }
+        .btn-outline {
+            background: transparent;
+            border: 1px solid #b7cedb;
+            color: #1d4c5e;
+        }
+        .btn-outline:hover {
+            background: #e3eef6;
+            border-color: #2b7a8a;
+        }
+        .btn-success {
+            background: #1f7a5c;
+            color: white;
+            box-shadow: 0 6px 14px rgba(31, 122, 92, 0.2);
+        }
+        .btn-success:hover {
+            background: #0f6047;
+            transform: scale(1.01);
+        }
+        .btn:active {
+            transform: scale(0.97);
+        }
+        .badge-pdf {
+            background: #d63b3b10;
+            color: #b13b3b;
+            font-size: 0.7rem;
+            border-radius: 40px;
+            padding: 0 12px;
+            background: #fce9e9;
+        }
+        .status-message {
+            font-size: 0.85rem;
+            color: #1f6b5c;
+            background: #e3f3ed;
+            padding: 6px 18px;
+            border-radius: 40px;
+            opacity: 0;
+            transition: 0.25s;
+            display: inline-block;
+        }
+        .status-message.show {
+            opacity: 1;
+        }
+        @media (max-width: 640px) {
+            .card { padding: 24px 18px; }
+            .form-grid { grid-template-columns: 1fr; gap: 14px; }
+            .pdf-row { flex-wrap: wrap; gap: 2px; }
+            .pdf-row .label { width: 100%; }
+            .action-bar { flex-direction: column; align-items: stretch; }
+            .btn-group { justify-content: center; }
+            .btn { flex: 1; justify-content: center; }
+        }
+        /* 模拟PDF内容中的占位样式 */
+        .value[contenteditable="true"] {
+            background: #f2f8fc;
+            border-radius: 12px;
+            padding: 2px 12px;
+            min-width: 80px;
+            display: inline-block;
+        }
+    </style>
+</head>
+<body>
+<div class="card">
+    <h1>
+        <span>📄 PDF 工单</span>
+        <span style="font-size: 1rem; font-weight: 400; color: #3a6a7a; margin-left: auto;">在线填写 · 自动生成</span>
+    </h1>
+    <div class="subhead">
+        ⚡ 填写表单，点击「生成并下载PDF」即可输出排版整齐的文档。所有内容实时同步。
+    </div>
+
+    <!-- PDF 预览/编辑区 (也是导出的内容) -->
+    <div class="pdf-preview-area">
+        <div id="pdfContent">
+            <div class="pdf-inner">
+                <!-- 头部 -->
+                <div class="pdf-header">
+                    <h2 id="pdfTitleDisplay">📋 服务申请单</h2>
+                    <span class="pdf-date" id="pdfDateDisplay">2026-08-02</span>
+                </div>
+
+                <!-- 表单字段 (双向绑定) 使用 input 事件实时更新 -->
+                <div class="form-grid">
+                    <div class="field-group">
+                        <label>👤 姓名</label>
+                        <input type="text" id="fullName" placeholder="例如：张明" value="李明辉">
+                    </div>
+                    <div class="field-group">
+                        <label>📧 邮箱</label>
+                        <input type="email" id="email" placeholder="you@example.com" value="li.ming@company.com">
+                    </div>
+                    <div class="field-group">
+                        <label>📞 电话</label>
+                        <input type="tel" id="phone" placeholder="+86 138 0000 0000" value="+86 138 1234 5678">
+                    </div>
+                    <div class="field-group">
+                        <label>📅 日期</label>
+                        <input type="date" id="requestDate" value="2026-08-02">
+                    </div>
+                    <div class="field-group full-width">
+                        <label>🏷️ 主题 / 项目</label>
+                        <input type="text" id="subject" placeholder="项目或服务主题" value="年度品牌设计咨询">
+                    </div>
+                    <div class="field-group full-width">
+                        <label>📝 详细描述</label>
+                        <textarea id="description" rows="2">用户需求：针对新产品线进行视觉升级，包含LOGO、VI手册及宣传物料。期望周期2周。</textarea>
+                    </div>
+                    <div class="field-group full-width" style="margin-top: 4px;">
+                        <label>🔖 备注 (可选)</label>
+                        <input type="text" id="remarks" placeholder="额外信息" value="加急，优先处理">
+                    </div>
+                </div>
+
+                <!-- 只读展示区 (自动同步) 用于PDF显示 -->
+                <div style="margin-top: 24px; border-top: 1px solid #eef6fa; padding-top: 18px;">
+                    <div class="pdf-row">
+                        <span class="label">👤 姓名</span>
+                        <span class="value" id="displayFullName">李明辉</span>
+                    </div>
+                    <div class="pdf-row">
+                        <span class="label">📧 邮箱</span>
+                        <span class="value" id="displayEmail">li.ming@company.com</span>
+                    </div>
+                    <div class="pdf-row">
+                        <span class="label">📞 电话</span>
+                        <span class="value" id="displayPhone">+86 138 1234 5678</span>
+                    </div>
+                    <div class="pdf-row">
+                        <span class="label">📅 日期</span>
+                        <span class="value" id="displayDate">2026-08-02</span>
+                    </div>
+                    <div class="pdf-row">
+                        <span class="label">🏷️ 主题</span>
+                        <span class="value" id="displaySubject">年度品牌设计咨询</span>
+                    </div>
+                    <div class="pdf-row" style="border-bottom: none;">
+                        <span class="label">📝 描述</span>
+                        <span class="value" id="displayDescription">用户需求：针对新产品线进行视觉升级，包含LOGO、VI手册及宣传物料。期望周期2周。</span>
+                    </div>
+                    <div class="pdf-remarks" id="displayRemarksBlock">
+                        <span style="font-weight: 500;">📌 备注：</span> 加急，优先处理
+                    </div>
+                </div>
+                <div class="pdf-footer">
+                    <span>🖨️ 由 PDF工单 自动生成 · 有效凭据</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 操作栏 -->
+    <div class="action-bar">
+        <div class="btn-group">
+            <button class="btn btn-primary" id="generatePdfBtn">
+                ⬇️ 生成并下载 PDF
+            </button>
+            <button class="btn btn-outline" id="resetBtn">
+                🔄 重置示例
+            </button>
+        </div>
+        <div>
+            <span class="status-message" id="statusMsg">✅ PDF 已准备</span>
+        </div>
+    </div>
+    <div style="margin-top: 12px; font-size: 0.75rem; color: #4f7688; text-align: center; opacity: 0.7;">
+        * 所有填写内容将自动呈现在PDF中，支持中文和特殊字符。
+    </div>
+</div>
+
+<script>
+    (function() {
+        // DOM 元素
+        const fullName = document.getElementById('fullName');
+        const email = document.getElementById('email');
+        const phone = document.getElementById('phone');
+        const requestDate = document.getElementById('requestDate');
+        const subject = document.getElementById('subject');
+        const description = document.getElementById('description');
+        const remarks = document.getElementById('remarks');
+
+        // 展示元素
+        const displayFullName = document.getElementById('displayFullName');
+        const displayEmail = document.getElementById('displayEmail');
+        const displayPhone = document.getElementById('displayPhone');
+        const displayDate = document.getElementById('displayDate');
+        const displaySubject = document.getElementById('displaySubject');
+        const displayDescription = document.getElementById('displayDescription');
+        const displayRemarksBlock = document.getElementById('displayRemarksBlock');
+        const pdfDateDisplay = document.getElementById('pdfDateDisplay');
+        const pdfTitleDisplay = document.getElementById('pdfTitleDisplay');
+
+        const statusMsg = document.getElementById('statusMsg');
+
+        // 更新所有展示字段 (同步)
+        function updateDisplay() {
+            const nameVal = fullName.value.trim() || '未填写';
+            const emailVal = email.value.trim() || '未填写';
+            const phoneVal = phone.value.trim() || '未填写';
+            const dateVal = requestDate.value || '未选择';
+            const subjectVal = subject.value.trim() || '未填写';
+            const descVal = description.value.trim() || '（无详细描述）';
+            const remarksVal = remarks.value.trim();
+
+            displayFullName.textContent = nameVal;
+            displayEmail.textContent = emailVal;
+            displayPhone.textContent = phoneVal;
+            displayDate.textContent = dateVal;
+            displaySubject.textContent = subjectVal;
+            displayDescription.textContent = descVal;
+
+            // 备注区域
+            if (remarksVal) {
+                displayRemarksBlock.innerHTML = `<span style="font-weight: 500;">📌 备注：</span> ${remarksVal}`;
+            } else {
+                displayRemarksBlock.innerHTML = `<span style="font-weight: 500; color: #8bafbe;">📌 备注：</span> <span style="color: #b0c8d4;">（无备注）</span>`;
+            }
+
+            // PDF头部日期
+            if (dateVal !== '未选择') {
+                pdfDateDisplay.textContent = dateVal;
+            } else {
+                pdfDateDisplay.textContent = '未指定日期';
+            }
+            // 可选：标题可以跟随主题
+            if (subjectVal !== '未填写') {
+                pdfTitleDisplay.textContent = `📋 ${subjectVal}`;
+            } else {
+                pdfTitleDisplay.textContent = '📋 服务申请单';
+            }
+
+            // 隐藏状态消息 (可做触发)
+        }
+
+        // 监听所有输入字段
+        const inputs = [fullName, email, phone, requestDate, subject, description, remarks];
+        inputs.forEach(input => {
+            input.addEventListener('input', updateDisplay);
+            input.addEventListener('change', updateDisplay);
+        });
+
+        // 初始化显示
+        updateDisplay();
+
+        // --- 重置示例数据 ---
+        function resetToExample() {
+            fullName.value = '李明辉';
+            email.value = 'li.ming@company.com';
+            phone.value = '+86 138 1234 5678';
+            requestDate.value = '2026-08-02';
+            subject.value = '年度品牌设计咨询';
+            description.value = '用户需求：针对新产品线进行视觉升级，包含LOGO、VI手册及宣传物料。期望周期2周。';
+            remarks.value = '加急，优先处理';
+            updateDisplay();
+            statusMsg.textContent = '↩️ 已重置示例数据';
+            statusMsg.classList.add('show');
+            setTimeout(() => { statusMsg.classList.remove('show'); }, 2000);
+        }
+
+        document.getElementById('resetBtn').addEventListener('click', resetToExample);
+
+        // --- 生成PDF (使用 html2pdf) ---
+        async function generatePDF() {
+            const element = document.getElementById('pdfContent');
+            // 显示生成状态
+            statusMsg.textContent = '⏳ 生成中...';
+            statusMsg.classList.add('show');
+
+            // 精细配置 (更接近打印效果)
+            const opt = {
+                margin:        [0.6, 0.6, 0.6, 0.6], // 上下左右 (单位: in)
+                filename:     `服务申请_${new Date().toISOString().slice(0,10)}.pdf`,
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { 
+                    scale: 2, 
+                    letterRendering: true,
+                    useCORS: true,
+                    logging: false,
+                },
+                jsPDF:        { 
+                    unit: 'in', 
+                    format: 'a4', 
+                    orientation: 'portrait' 
+                }
+            };
+
+            try {
+                // 调用 html2pdf 库
+                await html2pdf().set(opt).from(element).save();
+                statusMsg.textContent = '✅ PDF 下载成功！';
+                setTimeout(() => { statusMsg.classList.remove('show'); }, 2800);
+            } catch (error) {
+                console.error('PDF生成出错:', error);
+                statusMsg.textContent = '❌ 生成失败，请重试';
+                setTimeout(() => { statusMsg.classList.remove('show'); }, 3000);
+            }
+        }
+
+        document.getElementById('generatePdfBtn').addEventListener('click', generatePDF);
+
+        // 额外: 按回车触发生成? 不强制，但用户可点击
+
+        // 确保日期默认值合理
+        if (!requestDate.value) {
+            const today = new Date().toISOString().slice(0,10);
+            requestDate.value = today;
+            updateDisplay();
+        }
+
+        // 显示状态：初始不显示
+        statusMsg.classList.remove('show');
+    })();
+</script>
+</body>
+</html>
